@@ -6,6 +6,7 @@
 <title>ELSHOROUK CHAMPIONS CUP 2027</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--gold:#e5bd68;--gold2:#a97c2c;--bg:#090b0f;--panel:#121720;--panel2:#171e29;--line:#293241;--muted:#9ca7b7;--white:#f7f5ef;--green:#42c58a;--red:#ef7777;--blue:#78aef5}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#382b1740,transparent 45%),var(--bg);color:var(--white);font-family:Cairo,Arial,sans-serif}a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit}.wrap{width:min(1160px,92%);margin:auto}
@@ -63,6 +64,9 @@ footer{border-top:1px solid var(--line);padding:30px 12px;text-align:center;colo
 <div class="modal-backdrop" id="loginModal"><div class="modal" style="max-width:420px"><h2>دخول إدارة البطولة</h2><p style="color:var(--muted);font-size:12px">أدخل كلمة مرور الإدارة المحلية.</p><div class="field"><label>كلمة المرور</label><input id="adminPassword" type="password" placeholder="كلمة المرور"></div><div class="modal-actions"><button class="btn" id="loginBtn">دخول</button><button class="btn ghost" id="cancelLogin">إلغاء</button></div><p id="loginError" style="color:var(--red);font-size:12px"></p></div></div>
 <div class="modal-backdrop" id="editModal"><div class="modal"><div id="editModalContent"></div></div></div>
 <script>
+const SUPABASE_URL = 'https://nbwcrbgamrpfibkemlus.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_VgZSZ3bDK-SwNP--g25UPA_FLqaAR6q';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const KEY='shorouk_cup_2027_v2';
 const defaultData={
  teams:[],matches:[],players:[],awards:[
@@ -74,7 +78,14 @@ const defaultData={
 };
 let data=loadData(),activeTab='teams',editing=null;
 function loadData(){try{const x=JSON.parse(localStorage.getItem(KEY));return x?{...structuredClone(defaultData),...x,settings:{...defaultData.settings,...(x.settings||{})}}:structuredClone(defaultData)}catch(e){return structuredClone(defaultData)}}
-function save(){localStorage.setItem(KEY,JSON.stringify(data));renderPublic();if(document.getElementById('adminPanel').classList.contains('show'))renderAdmin()}
+async function save(){
+ localStorage.setItem(KEY,JSON.stringify(data));
+ renderPublic();
+ if(document.getElementById('adminPanel').classList.contains('show'))renderAdmin();
+ const {error}=await sb.from('tournament_state').update({data:data}).eq('id',1);
+ if(error){console.error(error);alert('فشل الحفظ على قاعدة البيانات');}
+}
+
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function id(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function renderPublic(){
@@ -99,15 +110,15 @@ function renderPublic(){
  document.getElementById('newsList').innerHTML=data.news.length?data.news.slice().reverse().map(n=>`<article class="card news-card"><small style="color:var(--gold)">${esc(n.date||'')}</small><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></article>`).join(''):'<div class="card empty">تابعونا لمعرفة آخر أخبار البطولة.</div>';
 }
 function showAdmin(){document.getElementById('publicSite').classList.add('hidden');document.getElementById('adminPanel').classList.add('show');renderAdmin();window.scrollTo(0,0)}
-enfunction rderAdmin(){document.querySelectorAll('#adminTabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));const c=document.getElementById('adminContent');
+function renderAdmin(){document.querySelectorAll('#adminTabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));const c=document.getElementById('adminContent');
  if(activeTab==='teams')c.innerHTML=`<div class="admin-head"><b>إدارة الفرق (${data.teams.length})</b><button class="btn small" onclick="openForm('team')">+ إضافة فريق</button></div>${listRows(data.teams,t=>`<b>${esc(t.name)}</b><small>المجموعة ${esc(t.group)} ${t.coach?'• '+esc(t.coach):''}</small>`,'team')}`;
  if(activeTab==='matches')c.innerHTML=`<div class="admin-head"><b>إدارة المباريات (${data.matches.length})</b><button class="btn small" onclick="openForm('match')">+ إضافة مباراة</button></div>${listRows(data.matches,m=>`<b>${esc(m.home)} × ${esc(m.away)} ${m.done?` — ${m.s1}:${m.s2}`:''}</b><small>${esc(m.date||'بدون موعد')} • ${m.done?'انتهت':'قادمة'}</small>`,'match')}`;
  if(activeTab==='players')c.innerHTML=`<div class="admin-head"><b>اللاعبون والهدافون (${data.players.length})</b><button class="btn small" onclick="openForm('player')">+ إضافة لاعب</button></div>${listRows(data.players,p=>`<b>${esc(p.name)}</b><small>${esc(p.team||'بدون فريق')} • ${+p.goals||0} هدف</small>`,'player')}`;
  if(activeTab==='awards')c.innerHTML=`<div class="admin-head"><b>الجوائز الفردية</b><button class="btn small" onclick="openForm('award')">+ إضافة جائزة</button></div>${listRows(data.awards,a=>`<b>${esc(a.title)}</b><small>${esc(a.name||'لم يحدد الفائز')}</small>`,'award')}`;
  if(activeTab==='news')c.innerHTML=`<div class="admin-head"><b>أخبار البطولة</b><button class="btn small" onclick="openForm('news')">+ إضافة خبر</button></div>${listRows(data.news,n=>`<b>${esc(n.title)}</b><small>${esc(n.date||'')}</small>`,'news')}`;
  if(activeTab==='settings')c.innerHTML=`<h3 style="margin-top:0">الإعدادات</h3><div class="form-grid"><div class="field"><label>رقم واتساب للتسجيل (بصيغة دولية بدون +)</label><input id="setContact" value="${esc(data.settings.contact)}"></div><div class="field"><label>حساب تيك توك</label><input id="setTikTok" value="${esc(data.settings.tiktok)}"></div><div class="field"><label>كلمة مرور الإدارة المحلية</label><input id="setPassword" type="password" placeholder="أدخل كلمة مرور جديدة"></div></div><div class="modal-actions"><button class="btn" onclick="saveSettings()">حفظ الإعدادات</button><button class="btn ghost" onclick="exportData()">تصدير نسخة احتياطية</button><label class="btn ghost" for="importFile">استيراد نسخة</label><input id="importFile" type="file" accept="application/json" class="hidden" onchange="importData(event)"><button class="btn danger" onclick="resetData()">مسح كل البيانات</button></div><p style="color:var(--muted);font-size:12px">النسخة الاحتياطية تحفظ الفرق والمباريات واللاعبين والجوائز والأخبار في ملف JSON.</p>`;
-}function listRows
-(arr,summary,type){return arr.length?arr.map(x=>`<div class="admin-row"><div>${summary(x)}</div><div class="row-actions"><button class="btn small ghost" onclick="openForm('${type}','${x.id}')">تعديل</button><button class="btn small danger" onclick="removeItem('${type}','${x.id}')">حذف</button></div></div>`).join(''):'<div class="empty">لا توجد بيانات حتى الآن.</div>'}
+}
+function listRows(arr,summary,type){return arr.length?arr.map(x=>`<div class="admin-row"><div>${summary(x)}</div><div class="row-actions"><button class="btn small ghost" onclick="openForm('${type}','${x.id}')">تعديل</button><button class="btn small danger" onclick="removeItem('${type}','${x.id}')">حذف</button></div></div>`).join(''):'<div class="empty">لا توجد بيانات حتى الآن.</div>'}
 function openForm(type,itemId){editing=itemId||null;const item=itemId?data[type==='team'?'teams':type==='match'?'matches':type==='player'?'players':type==='award'?'awards':'news'].find(x=>x.id===itemId):{};
  let title='',fields='';
  const input=(label,key,value='',kind='text',full=false)=>`<div class="field ${full?'full':''}"><label>${label}</label><input name="${key}" type="${kind}" value="${esc(value??'')}" ${kind==='number'?'min="0"':''}></div>`;
@@ -134,12 +145,54 @@ document.getElementById('adminOpen').onclick=()=>document.getElementById('loginM
 document.getElementById('cancelLogin').onclick=()=>document.getElementById('loginModal').classList.remove('show');
 document.getElementById('loginModal').addEventListener('click',e=>{if(e.target.id==='loginModal')e.currentTarget.classList.remove('show')});
 document.getElementById('editModal').addEventListener('click',e=>{if(e.target.id==='editModal')closeEdit()});
-document.getElementById('loginBtn').onclick=()=>{if(document.getElementById('adminPassword').value===data.settings.adminPassword){document.getElementById('loginModal').classList.remove('show');document.getElementById('loginError').textContent='';showAdmin()}else document.getElementById('loginError').textContent='كلمة المرور غير صحيحة.'};
+document.getElementById('loginBtn').onclick=async()=>{
+ const {error}=await sb.auth.signInWithPassword({
+  email:'eyadhosam320@gmail.com',
+  password:document.getElementById('adminPassword').value
+ });
+ if(error){
+  document.getElementById('loginError').textContent='بيانات الدخول غير صحيحة.';
+  return;
+ }
+ document.getElementById('loginModal').classList.remove('show');
+ document.getElementById('loginError').textContent='';
+ showAdmin();
+};
+
 document.getElementById('adminPassword').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('loginBtn').click()});
 document.getElementById('backPublic').onclick=()=>{document.getElementById('adminPanel').classList.remove('show');document.getElementById('publicSite').classList.remove('hidden');window.scrollTo(0,0)};
-document.getElementById('logout').onclick=()=>{document.getElementById('adminPanel').classList.remove('show');document.getElementById('publicSite').classList.remove('hidden');document.getElementById('adminPassword').value='';window.scrollTo(0,0)};
+document.getElementById('logout').onclick=async()=>{
+ await sb.auth.signOut();
+ document.getElementById('adminPanel').classList.remove('show');
+ document.getElementById('publicSite').classList.remove('hidden');
+ document.getElementById('adminPassword').value='';
+ window.scrollTo(0,0);
+};
+
+
 document.getElementById('adminTabs').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;activeTab=b.dataset.tab;renderAdmin()};
 function saveSettingsAndRefresh(){save()}
 renderPublic();
+async function loadCloudData(){
+ const {data:row,error}=await sb.from('tournament_state').select('data').eq('id',1).single();
+ if(error){console.error(error);return;}
+ if(row && row.data){
+  data={...structuredClone(defaultData),...row.data,settings:{...defaultData.settings,...(row.data.settings||{})}};
+  localStorage.setItem(KEY,JSON.stringify(data));
+  renderPublic();
+ }
+}
+
+loadCloudData();
+
+sb.channel('tournament-live')
+ .on('postgres_changes',{event:'UPDATE',schema:'public',table:'tournament_state',filter:'id=eq.1'},payload=>{
+  if(payload.new && payload.new.data){
+   data={...structuredClone(defaultData),...payload.new.data,settings:{...defaultData.settings,...(payload.new.data.settings||{})}};
+   localStorage.setItem(KEY,JSON.stringify(data));
+   renderPublic();
+  }
+ })
+ .subscribe();
 </script>
 </body></html>
